@@ -1,0 +1,69 @@
+esphome:
+  name: jrd4035-test
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+external_components:
+  - source:
+      type: local
+      path: components
+
+logger:
+
+api:
+  encryption:
+    key: "8H9K09NJuFEPz8qf6mbHJ7xgOv+veO9sbRGwHpXXww4="
+
+ota:
+  - platform: esphome
+    password: "REPLACE_ME"
+
+wifi:
+  ssid: "REPLACE_ME"
+  password: "REPLACE_ME"
+
+  ap:
+    ssid: "Jrd4035-Test Fallback Hotspot"
+    password: "REPLACE_ME"
+
+captive_portal:
+
+uart:
+  tx_pin: 17
+  rx_pin: 16
+  baud_rate: 115200
+
+jrd4035:
+  id: rfid_reader
+  region: europe
+  power: 26  # dBm, 0-26 (26 is the module's max and also the component default)
+  timeout: 1500ms
+  on_tag:
+    - logger.log:
+        format: "Tag seen: %s (RSSI %d dBm)"
+        args: [x.c_str(), rssi]
+  on_tag_removed:
+    - logger.log:
+        format: "Tag gone: %s"
+        args: [x.c_str()]
+
+binary_sensor:
+  - platform: jrd4035
+    jrd4035_id: rfid_reader
+    epc: "300754230AC2004500000001"
+    name: "Badge 1 Present"
+
+text_sensor:
+  - platform: jrd4035
+    jrd4035_id: rfid_reader
+    last_epc:
+      name: "Last Seen EPC"
+
+sensor:
+  - platform: jrd4035
+    jrd4035_id: rfid_reader
+    last_rssi:
+      name: "Last Seen RSSI"
