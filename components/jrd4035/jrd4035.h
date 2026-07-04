@@ -44,6 +44,13 @@ class JRD4035Component : public Component, public uart::UARTDevice {
   void set_last_epc_text_sensor(text_sensor::TextSensor *s) { this->last_epc_text_sensor_ = s; }
   void set_last_rssi_sensor(sensor::Sensor *s) { this->last_rssi_sensor_ = s; }
 
+  bool is_tag_present(const std::string &epc) const {
+    for (const auto &tag : this->seen_tags_) {
+      if (tag.present && tag.epc == epc) return true;
+    }
+    return false;
+  }
+
  protected:
   // Frame: BB | Type | Command | PL(MSB) | PL(LSB) | Parameter[PL] | Checksum | 7E
   enum class ParseState : uint8_t {
