@@ -208,25 +208,15 @@ void JRD4035Component::mark_tag_seen_(const std::string &epc, int8_t rssi_dbm) {
   if (this->last_rssi_sensor_ != nullptr) {
     this->last_rssi_sensor_->publish_state(rssi_dbm);
   }
-  for (auto &tag : this->seen_tags_) {
-    if (tag.epc == epc) {
-      tag.last_seen_ms = now;
-      if (!tag.present) {
-        tag.present = true;
-        for (auto *trig : this->on_tag_triggers_) {
-          trig->process(epc, rssi_dbm);
-        }
-        for (auto *bs : this->binary_sensors_) {
-          if (bs->get_epc() == epc) {
-            bs->publish_state(true);
-          }
-        }
-      }
+
+  auto [it, inserted] = this->seen_tags_.emplace(epc, SeenTag{now, true});
+  if (!inserted) {
+    it->second.last_seen_ms = now;
+    if (it->second.present)
       return;
-    }
+    it->second.present = true;
   }
 
-  this->seen_tags_.push_back(SeenTag{epc, now, true});
   for (auto *trig : this->on_tag_triggers_) {
     trig->process(epc, rssi_dbm);
   }
@@ -239,14 +229,14 @@ void JRD4035Component::mark_tag_seen_(const std::string &epc, int8_t rssi_dbm) {
 
 void JRD4035Component::expire_stale_tags_() {
   uint32_t now = millis();
-  for (auto &tag : this->seen_tags_) {
+  for (auto &[epc, tag] : this->seen_tags_) {
     if (tag.present && (now - tag.last_seen_ms) > this->tag_timeout_ms_) {
       tag.present = false;
       for (auto *trig : this->on_tag_removed_triggers_) {
-        trig->process(tag.epc, 0);
+        trig->process(epc, 0);
       }
       for (auto *bs : this->binary_sensors_) {
-        if (bs->get_epc() == tag.epc) {
+        if (bs->get_epc() == epc) {
           bs->publish_state(false);
         }
       }

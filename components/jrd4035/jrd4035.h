@@ -10,6 +10,7 @@
 
 #include <cinttypes>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace esphome::jrd4035 {
@@ -45,10 +46,8 @@ class JRD4035Component : public Component, public uart::UARTDevice {
   void set_last_rssi_sensor(sensor::Sensor *s) { this->last_rssi_sensor_ = s; }
 
   bool is_tag_present(const std::string &epc) const {
-    for (const auto &tag : this->seen_tags_) {
-      if (tag.present && tag.epc == epc) return true;
-    }
-    return false;
+    auto it = this->seen_tags_.find(epc);
+    return it != this->seen_tags_.end() && it->second.present;
   }
 
  protected:
@@ -65,7 +64,6 @@ class JRD4035Component : public Component, public uart::UARTDevice {
   };
 
   struct SeenTag {
-    std::string epc;
     uint32_t last_seen_ms;
     bool present;
   };
@@ -100,7 +98,7 @@ class JRD4035Component : public Component, public uart::UARTDevice {
   std::vector<JRD4035BinarySensor *> binary_sensors_;
   std::vector<JRD4035Trigger *> on_tag_triggers_;
   std::vector<JRD4035Trigger *> on_tag_removed_triggers_;
-  std::vector<SeenTag> seen_tags_;
+  std::unordered_map<std::string, SeenTag> seen_tags_;
 
   text_sensor::TextSensor *last_epc_text_sensor_{nullptr};
   sensor::Sensor *last_rssi_sensor_{nullptr};
