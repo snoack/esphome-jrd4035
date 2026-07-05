@@ -209,7 +209,7 @@ void JRD4035Component::handle_tag_notification_() {
   size_t epc_len = this->frame_len_ - 5;
   std::string epc = bytes_to_hex_string(&this->frame_buffer_[3], epc_len);
 
-  ESP_LOGD(TAG, "Tag seen: EPC=%s RSSI=%d dBm", epc.c_str(), rssi_dbm);
+  ESP_LOGV(TAG, "Tag seen: EPC=%s RSSI=%d dBm", epc.c_str(), rssi_dbm);
   this->mark_tag_seen_(epc, rssi_dbm);
 }
 
@@ -242,6 +242,7 @@ void JRD4035Component::mark_tag_seen_(const std::string &epc, int8_t rssi_dbm) {
     it->second.present = true;
   }
 
+  ESP_LOGD(TAG, "Tag present: EPC=%s RSSI=%d dBm", epc.c_str(), rssi_dbm);
   for (auto *trig : this->on_tag_triggers_) {
     trig->process(epc, rssi_dbm);
   }
@@ -257,6 +258,7 @@ void JRD4035Component::expire_stale_tags_() {
   for (auto &[epc, tag] : this->seen_tags_) {
     if (tag.present && (now - tag.last_seen_ms) > this->tag_timeout_ms_) {
       tag.present = false;
+      ESP_LOGD(TAG, "Tag removed: EPC=%s", epc.c_str());
       for (auto *trig : this->on_tag_removed_triggers_) {
         trig->process(epc, 0);
       }
