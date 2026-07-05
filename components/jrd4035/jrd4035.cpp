@@ -14,8 +14,7 @@ static constexpr uint8_t TYPE_RESPONSE = 0x01;
 static constexpr uint8_t TYPE_NOTIFICATION = 0x02;
 
 static constexpr uint8_t CMD_GET_VERSION = 0x03;
-static constexpr uint8_t CMD_POLLING_MULTIPLE = 0x27;
-static constexpr uint8_t CMD_STOP_POLLING = 0x28;
+static constexpr uint8_t CMD_POLLING_ONCE = 0x22;
 static constexpr uint8_t CMD_SET_REGION = 0x07;
 static constexpr uint8_t CMD_SET_TX_POWER = 0xB6;
 static constexpr uint8_t CMD_ERROR = 0xFF;
@@ -36,14 +35,8 @@ static std::string bytes_to_hex_string(const uint8_t *data, size_t len) {
 }
 
 void JRD4035Component::setup() {
+  this->version_request_ms_ = millis();
   this->request_version_();
-  if (this->region_.has_value()) {
-    this->apply_region_();
-  }
-  if (this->tx_power_centidbm_.has_value()) {
-    this->apply_tx_power_();
-  }
-  this->start_continuous_polling_();
 }
 
 void JRD4035Component::dump_config() {
@@ -68,6 +61,20 @@ void JRD4035Component::loop() {
     }
     this->feed_(byte);
   }
+
+  if (this->init_state_ == InitState::WAIT_VERSION) {
+    if ((millis() - this->version_request_ms_) > 1000) {
+      ESP_LOGW(TAG, "No version response, retrying");
+      this->version_request_ms_ = millis();
+      this->request_version_();
+    }
+  } else {
+    if ((millis() - this->last_poll_ms_) >= this->poll_interval_ms_) {
+      this->last_poll_ms_ = millis();
+      this->poll_once_();
+    }
+  }
+
   this->expire_stale_tags_();
 }
 
@@ -154,16 +161,11 @@ void JRD4035Component::handle_frame_() {
   }
 
   switch (this->frame_command_) {
-    case CMD_GET_VERSION: {
-      if (this->frame_type_ != TYPE_RESPONSE || this->frame_len_ < 3)
-        return;
-      // Parameter[0] selects info type (Hardware/Software/Manufacturer); remaining bytes are ASCII.
-      std::string info(reinterpret_cast<const char *>(&this->frame_buffer_[1]), this->frame_len_ - 1);
-      ESP_LOGI(TAG, "Reader info: %s", info.c_str());
+    case CMD_GET_VERSION:
+      this->handle_version_response_();
       return;
-    }
 
-    case 0x22:  // Single/multi polling tag notification, see protocol 2.2.2/2.3.2.
+    case CMD_POLLING_ONCE:  // Tag notification, see protocol 2.2.2/2.3.2.
       if (this->frame_type_ != TYPE_NOTIFICATION)
         return;
       this->handle_tag_notification_();
@@ -172,6 +174,29 @@ void JRD4035Component::handle_frame_() {
     default:
       return;
   }
+}
+
+void JRD4035Component::handle_version_response_() {
+  if (this->frame_type_ != TYPE_RESPONSE || this->frame_len_ < 3)
+    return;
+  // Parameter[0] selects info type (Hardware/Software/Manufacturer); remaining bytes are ASCII.
+  std::string info(reinterpret_cast<const char *>(&this->frame_buffer_[1]), this->frame_len_ - 1);
+  ESP_LOGI(TAG, "Reader info: %s", info.c_str());
+
+  if (this->init_state_ == InitState::WAIT_VERSION) {
+    this->apply_config_and_start_polling_();
+  }
+}
+
+void JRD4035Component::apply_config_and_start_polling_() {
+  if (this->region_.has_value()) {
+    this->apply_region_();
+  }
+  if (this->tx_power_centidbm_.has_value()) {
+    this->apply_tx_power_();
+  }
+  this->init_state_ = InitState::POLLING;
+  this->last_poll_ms_ = millis();
 }
 
 void JRD4035Component::handle_tag_notification_() {
@@ -263,7 +288,10 @@ bool JRD4035Component::send_command_(uint8_t command, const uint8_t *parameter, 
   return true;
 }
 
-void JRD4035Component::request_version_() { this->send_command_(CMD_GET_VERSION, nullptr, 0); }
+void JRD4035Component::request_version_() {
+  uint8_t param = 0x00;  // 0x00=hardware, 0x01=software, 0x02=manufacturer
+  this->send_command_(CMD_GET_VERSION, &param, 1);
+}
 
 void JRD4035Component::apply_region_() {
   uint8_t param = static_cast<uint8_t>(*this->region_);
@@ -276,11 +304,8 @@ void JRD4035Component::apply_tx_power_() {
   this->send_command_(CMD_SET_TX_POWER, param, sizeof(param));
 }
 
-void JRD4035Component::start_continuous_polling_() {
-  // Polling count is a 16-bit field; 0xFFFF keeps the reader streaming notifications indefinitely
-  // until a Stop Multiple Polling command (0x28) is sent.
-  uint8_t param[3] = {0x22, 0xFF, 0xFF};
-  this->send_command_(CMD_POLLING_MULTIPLE, param, sizeof(param));
+void JRD4035Component::poll_once_() {
+  this->send_command_(CMD_POLLING_ONCE, nullptr, 0);
 }
 
 }  // namespace esphome::jrd4035

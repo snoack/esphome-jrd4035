@@ -71,17 +71,25 @@ class JRD4035Component : public Component, public uart::UARTDevice {
   void feed_(uint8_t byte);
   void reset_parser_();
   void handle_frame_();
+  void handle_version_response_();
   void handle_tag_notification_();
   void handle_error_notification_();
   void expire_stale_tags_();
+  void apply_config_and_start_polling_();
+  void poll_once_();
 
   bool send_command_(uint8_t command, const uint8_t *parameter, uint16_t parameter_len);
-  void start_continuous_polling_();
   void request_version_();
   void apply_region_();
   void apply_tx_power_();
 
   void mark_tag_seen_(const std::string &epc, int8_t rssi_dbm);
+
+  enum class InitState : uint8_t { WAIT_VERSION, POLLING };
+  InitState init_state_{InitState::WAIT_VERSION};
+  uint32_t version_request_ms_{0};
+  uint32_t last_poll_ms_{0};
+  uint32_t poll_interval_ms_{500};
 
   ParseState state_{ParseState::WAIT_HEADER};
   uint8_t frame_type_{0};
