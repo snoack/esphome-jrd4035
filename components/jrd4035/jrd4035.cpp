@@ -234,12 +234,11 @@ void JRD4035Component::mark_tag_seen_(const std::string &epc, int8_t rssi_dbm) {
     this->last_rssi_sensor_->publish_state(rssi_dbm);
   }
 
-  auto [it, inserted] = this->seen_tags_.emplace(epc, SeenTag{now, true});
+  auto [it, inserted] = this->seen_tags_.emplace(epc, SeenTag{now, rssi_dbm});
   if (!inserted) {
     it->second.last_seen_ms = now;
-    if (it->second.present)
-      return;
-    it->second.present = true;
+    it->second.rssi_dbm = rssi_dbm;
+    return;
   }
 
   ESP_LOGD(TAG, "Tag present: EPC=%s RSSI=%d dBm", epc.c_str(), rssi_dbm);
@@ -255,18 +254,20 @@ void JRD4035Component::mark_tag_seen_(const std::string &epc, int8_t rssi_dbm) {
 
 void JRD4035Component::expire_stale_tags_() {
   uint32_t now = millis();
-  for (auto &[epc, tag] : this->seen_tags_) {
-    if (tag.present && (now - tag.last_seen_ms) > this->tag_timeout_ms_) {
-      tag.present = false;
-      ESP_LOGD(TAG, "Tag removed: EPC=%s", epc.c_str());
+  for (auto it = this->seen_tags_.begin(); it != this->seen_tags_.end();) {
+    if ((now - it->second.last_seen_ms) > this->tag_timeout_ms_) {
+      ESP_LOGD(TAG, "Tag removed: EPC=%s", it->first.c_str());
       for (auto *trig : this->on_tag_removed_triggers_) {
-        trig->process(epc, 0);
+        trig->process(it->first, 0);
       }
       for (auto *bs : this->binary_sensors_) {
-        if (bs->get_epc() == epc) {
+        if (bs->get_epc() == it->first) {
           bs->publish_state(false);
         }
       }
+      it = this->seen_tags_.erase(it);
+    } else {
+      ++it;
     }
   }
 }

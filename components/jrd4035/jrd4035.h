@@ -27,6 +27,11 @@ enum class Region : uint8_t {
 class JRD4035BinarySensor;
 class JRD4035Trigger;
 
+struct SeenTag {
+  uint32_t last_seen_ms;
+  int8_t rssi_dbm;
+};
+
 class JRD4035Component : public Component, public uart::UARTDevice {
  public:
   void setup() override;
@@ -45,9 +50,10 @@ class JRD4035Component : public Component, public uart::UARTDevice {
   void set_last_epc_text_sensor(text_sensor::TextSensor *s) { this->last_epc_text_sensor_ = s; }
   void set_last_rssi_sensor(sensor::Sensor *s) { this->last_rssi_sensor_ = s; }
 
-  bool is_tag_present(const std::string &epc) const {
+  optional<SeenTag> get_present_tag(const std::string &epc) const {
     auto it = this->seen_tags_.find(epc);
-    return it != this->seen_tags_.end() && it->second.present;
+    if (it == this->seen_tags_.end()) return {};
+    return it->second;
   }
 
  protected:
@@ -61,11 +67,6 @@ class JRD4035Component : public Component, public uart::UARTDevice {
     WAIT_PARAMETER,
     WAIT_CHECKSUM,
     WAIT_END,
-  };
-
-  struct SeenTag {
-    uint32_t last_seen_ms;
-    bool present;
   };
 
   void feed_(uint8_t byte);

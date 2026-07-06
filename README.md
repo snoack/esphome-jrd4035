@@ -102,6 +102,22 @@ jrd4035:
   automation receives the same two parameters as `on_tag` (RSSI is reported
   as `0`, since the tag is no longer being read).
 
+## Querying tag presence from C++ lambdas
+
+`get_present_tag(const std::string &epc)` returns an `optional<SeenTag>` which
+is non-empty while the tag is present. `SeenTag` exposes `rssi_dbm` (`int8_t`)
+and `last_seen_ms` (`uint32_t`):
+
+```yaml
+on_tag:
+  - lambda: |-
+      auto tag = id(rfid_reader).get_present_tag(x);
+      if (tag) {
+        ESP_LOGI("rfid", "EPC %s present, RSSI %d dBm, last seen %u ms ago",
+                 x.c_str(), tag->rssi_dbm, millis() - tag->last_seen_ms);
+      }
+```
+
 ## `binary_sensor`
 
 Exposes a binary sensor that turns on while a specific, known EPC is
