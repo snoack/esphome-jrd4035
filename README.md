@@ -99,8 +99,7 @@ jrd4035:
 - **on_tag_removed** (*Optional*,
   [Automation](https://esphome.io/guides/automations#automation)): Triggered
   when a previously-seen tag hasn't been seen for longer than `timeout`. The
-  automation receives the same two parameters as `on_tag` (RSSI is reported
-  as `0`, since the tag is no longer being read).
+  automation receives one parameter: the tag's EPC as a hex string (`std::string`).
 
 ## Querying tag presence from C++ lambdas
 

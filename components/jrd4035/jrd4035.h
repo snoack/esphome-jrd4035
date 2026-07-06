@@ -25,7 +25,8 @@ enum class Region : uint8_t {
 };
 
 class JRD4035BinarySensor;
-class JRD4035Trigger;
+class JRD4035TagTrigger;
+class JRD4035TagRemovedTrigger;
 
 struct SeenTag {
   uint32_t last_seen_ms;
@@ -44,8 +45,8 @@ class JRD4035Component : public Component, public uart::UARTDevice {
   void set_tag_timeout(uint32_t timeout_ms) { this->tag_timeout_ms_ = timeout_ms; }
 
   void register_binary_sensor(JRD4035BinarySensor *obj) { this->binary_sensors_.push_back(obj); }
-  void register_on_tag_trigger(JRD4035Trigger *trig) { this->on_tag_triggers_.push_back(trig); }
-  void register_on_tag_removed_trigger(JRD4035Trigger *trig) { this->on_tag_removed_triggers_.push_back(trig); }
+  void register_on_tag_trigger(JRD4035TagTrigger *trig) { this->on_tag_triggers_.push_back(trig); }
+  void register_on_tag_removed_trigger(JRD4035TagRemovedTrigger *trig) { this->on_tag_removed_triggers_.push_back(trig); }
 
   void set_last_epc_text_sensor(text_sensor::TextSensor *s) { this->last_epc_text_sensor_ = s; }
   void set_last_rssi_sensor(sensor::Sensor *s) { this->last_rssi_sensor_ = s; }
@@ -105,8 +106,8 @@ class JRD4035Component : public Component, public uart::UARTDevice {
   uint32_t tag_timeout_ms_{1500};
 
   std::vector<JRD4035BinarySensor *> binary_sensors_;
-  std::vector<JRD4035Trigger *> on_tag_triggers_;
-  std::vector<JRD4035Trigger *> on_tag_removed_triggers_;
+  std::vector<JRD4035TagTrigger *> on_tag_triggers_;
+  std::vector<JRD4035TagRemovedTrigger *> on_tag_removed_triggers_;
   std::unordered_map<std::string, SeenTag> seen_tags_;
 
   text_sensor::TextSensor *last_epc_text_sensor_{nullptr};
@@ -122,9 +123,14 @@ class JRD4035BinarySensor : public binary_sensor::BinarySensorInitiallyOff {
   std::string epc_;
 };
 
-class JRD4035Trigger : public Trigger<std::string, int8_t> {
+class JRD4035TagTrigger : public Trigger<std::string, int8_t> {
  public:
   void process(const std::string &epc, int8_t rssi_dbm) { this->trigger(epc, rssi_dbm); }
+};
+
+class JRD4035TagRemovedTrigger : public Trigger<std::string> {
+ public:
+  void process(const std::string &epc) { this->trigger(epc); }
 };
 
 }  // namespace esphome::jrd4035

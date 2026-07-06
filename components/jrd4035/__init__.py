@@ -14,8 +14,11 @@ CONF_REGION = "region"
 
 jrd4035_ns = cg.esphome_ns.namespace("jrd4035")
 JRD4035Component = jrd4035_ns.class_("JRD4035Component", cg.Component, uart.UARTDevice)
-JRD4035Trigger = jrd4035_ns.class_(
-    "JRD4035Trigger", automation.Trigger.template(cg.std_string, cg.int8)
+JRD4035TagTrigger = jrd4035_ns.class_(
+    "JRD4035TagTrigger", automation.Trigger.template(cg.std_string, cg.int8)
+)
+JRD4035TagRemovedTrigger = jrd4035_ns.class_(
+    "JRD4035TagRemovedTrigger", automation.Trigger.template(cg.std_string)
 )
 Region = jrd4035_ns.enum("Region", is_class=True)
 
@@ -37,12 +40,12 @@ CONFIG_SCHEMA = (
             cv.Optional(CONF_TIMEOUT, default="1500ms"): cv.positive_time_period_milliseconds,
             cv.Optional(CONF_ON_TAG): automation.validate_automation(
                 {
-                    cv.GenerateID(CONF_TRIGGER_ID): cv.declare_id(JRD4035Trigger),
+                    cv.GenerateID(CONF_TRIGGER_ID): cv.declare_id(JRD4035TagTrigger),
                 }
             ),
             cv.Optional(CONF_ON_TAG_REMOVED): automation.validate_automation(
                 {
-                    cv.GenerateID(CONF_TRIGGER_ID): cv.declare_id(JRD4035Trigger),
+                    cv.GenerateID(CONF_TRIGGER_ID): cv.declare_id(JRD4035TagRemovedTrigger),
                 }
             ),
         }
@@ -74,4 +77,4 @@ async def to_code(config):
     for conf in config.get(CONF_ON_TAG_REMOVED, []):
         trigger = cg.new_Pvariable(conf[CONF_TRIGGER_ID])
         cg.add(var.register_on_tag_removed_trigger(trigger))
-        await automation.build_automation(trigger, [(cg.std_string, "x"), (cg.int8, "rssi")], conf)
+        await automation.build_automation(trigger, [(cg.std_string, "x")], conf)

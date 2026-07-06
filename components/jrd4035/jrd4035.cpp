@@ -258,7 +258,7 @@ void JRD4035Component::expire_stale_tags_() {
     if ((now - it->second.last_seen_ms) > this->tag_timeout_ms_) {
       ESP_LOGD(TAG, "Tag removed: EPC=%s", it->first.c_str());
       for (auto *trig : this->on_tag_removed_triggers_) {
-        trig->process(it->first, 0);
+        trig->process(it->first);
       }
       for (auto *bs : this->binary_sensors_) {
         if (bs->get_epc() == it->first) {
