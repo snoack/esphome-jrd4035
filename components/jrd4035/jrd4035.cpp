@@ -48,7 +48,6 @@ void JRD4035Component::dump_config() {
     ESP_LOGCONFIG(TAG, "  TX Power: %.1f dBm", *this->tx_power_centidbm_ / 100.0f);
   }
   ESP_LOGCONFIG(TAG, "  Tag timeout: %" PRIu32 " ms", this->tag_timeout_ms_);
-  this->check_uart_settings(115200);
 }
 
 // The reader sends one tag-notification frame per detected tag, continuously, once multi-polling
